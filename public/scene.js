@@ -1,13 +1,50 @@
-import { garden } from './bloom.js';
-const canvas = document.querySelector('#scene'),
-  c = canvas.getContext('2d');
-const photo = document.querySelector('#box img'),
+import { garden } from "./bloom.js";
+const canvas = document.querySelector("#scene"),
+  c = canvas.getContext("2d");
+const photo = document.querySelector("#box img"),
   art = new Image();
-art.src = 'assets/flowers.png';
-const tagButton = document.querySelector('#tag');
+art.src = "assets/flowers.png";
+const tagButton = document.querySelector("#tag");
 const { sin, cos, PI } = Math;
 const clamp = (x) => Math.min(1, Math.max(0, x)),
   s = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
+let preview;
+document.querySelector("#type").onclick = async (e) => {
+  const btn = e.currentTarget;
+  preview = preview
+    ? null
+    : characters(art, 0, 0, art.width, art.height, 192, 288);
+  btn.setAttribute("aria-pressed", String(!!preview));
+  if (reduced) draw(performance.now());
+};
+export function characters(image, x, y, w, h, cols, rows) {
+  const tile = document.createElement("canvas"),
+    ctx = tile.getContext("2d");
+  tile.width = cols;
+  tile.height = rows;
+  ctx.drawImage(image, x, y, w, h, 0, 0, cols, rows);
+  const data = ctx.getImageData(0, 0, cols, rows).data;
+  tile.width = cols * 7;
+  tile.height = rows * 7;
+  ctx.font = "bold 9px monospace";
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, tile.width, tile.height);
+  ctx.globalAlpha = 0.46;
+  ctx.drawImage(image, x, y, w, h, 0, 0, tile.width, tile.height);
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = data.subarray(i, i + 3),
+      v = Math.max(r, g, b);
+    if (v < 18) continue;
+    ctx.fillStyle = "rgb(" + [r * 1.6, g * 1.6, b * 1.6].join(",") + ")";
+    ctx.fillText(
+      ".:;*+x%#@"[Math.floor(v / 29)],
+      ((i / 4) % cols) * 7,
+      Math.floor(i / 4 / cols) * 7 + 7,
+    );
+  }
+  return tile;
+}
 let seed = 172,
   r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const stars = Array.from({ length: 240 }, () => [r(), r(), r(), r()]);
@@ -26,8 +63,8 @@ function line(x, y, X, Y, ...cols) {
 function light(x, y, w, color, k = 1) {
   let l = c.createRadialGradient(x, y, 0, x, y, w);
   l.addColorStop(0, color);
-  l.addColorStop(0.32, color + '88');
-  l.addColorStop(1, color + '00');
+  l.addColorStop(0.32, color + "88");
+  l.addColorStop(1, color + "00");
   c.fillStyle = l;
   c.save();
   c.translate(x, y);
@@ -37,7 +74,7 @@ function light(x, y, w, color, k = 1) {
   c.restore();
 }
 function shape(d, fill, stroke, w = 1) {
-  let p = typeof d === 'string' ? new Path2D(d) : d;
+  let p = typeof d === "string" ? new Path2D(d) : d;
   if (fill) {
     c.fillStyle = fill;
     c.fill(p);
@@ -49,12 +86,14 @@ function shape(d, fill, stroke, w = 1) {
   }
 }
 function heart(x, y, a) {
-  light(x, y, a * 7, '#d90852');
-  c.fillStyle = '#fff2f6';
-  ['0110110', '1001001', '1000001', '0100010', '0010100', '0001000'].forEach((l, i) =>
-    [...l].forEach((z, j) => {
-      if (+z) c.fillRect(x + (j - 3.5) * a, y + (i - 3) * a, a + 0.1, a + 0.1);
-    }),
+  light(x, y, a * 7, "#d90852");
+  c.fillStyle = "#fff2f6";
+  ["0110110", "1001001", "1000001", "0100010", "0010100", "0001000"].forEach(
+    (l, i) =>
+      [...l].forEach((z, j) => {
+        if (+z)
+          c.fillRect(x + (j - 3.5) * a, y + (i - 3) * a, a + 0.1, a + 0.1);
+      }),
   );
 }
 function spark(x, y, a, col) {
@@ -62,14 +101,17 @@ function spark(x, y, a, col) {
     light(x, y, a * 2, col);
     c.translate(x, y);
     c.scale(a, a);
-    shape('M0 -1 Q.06 -.05 .88 0 Q.06 .06 0 1 Q-.06 .06 -.88 0 Q-.06 -.05 0 -1', '#fffadd');
+    shape(
+      "M0 -1 Q.06 -.05 .88 0 Q.06 .06 0 1 Q-.06 .06 -.88 0 Q-.06 -.05 0 -1",
+      "#fffadd",
+    );
   });
 }
 // The ribbon pulls sideways, frees the lid and falls before the light rises.
 // Time-sampled frames from the supplied glass present. Align the base and
 // bow with the still image, then let the ribbons and light leave the box.
 const opening = new Image();
-opening.src = 'assets/opening.webp';
+opening.src = "assets/opening.webp";
 function unwrap(t) {
   const e = (a, b) => s((t - a) / b);
   const y = 408;
@@ -77,29 +119,50 @@ function unwrap(t) {
   g(1 - e(2.79, 0.51), () => {
     c.drawImage(photo, 0, y - 200, 400, 400);
     g(p, () => {
-      c.fillStyle = '#000';
+      c.fillStyle = "#000";
       c.fillRect(0, y - 200, 400, 400);
       const f = Math.min(59, Math.max(0, Math.floor(t * 20)));
       const magnify = 1 + e(0.55, 2.45) * 0.13;
       c.translate(200, y + 10);
       c.scale(magnify, magnify);
-      c.drawImage(opening, (f % 10) * 264, Math.floor(f / 10) * 396, 264, 396, -158, -319, 330, 479.25);
+      c.drawImage(
+        opening,
+        (f % 10) * 264,
+        Math.floor(f / 10) * 396,
+        264,
+        396,
+        -158,
+        -319,
+        330,
+        479.25,
+      );
     });
     if (t > 2.35)
       for (const [x, b, u, v] of stars.slice(0, 60)) {
         const q = e(2.35 + v * 0.33, 0.75);
-        if (q > 0) spark(200 + (x - 0.5) * q * 343, 405 + (b - 0.6) * q * 420, 3 * q * u, '#ffcfa2');
+        if (q > 0)
+          spark(
+            200 + (x - 0.5) * q * 343,
+            405 + (b - 0.6) * q * 420,
+            3 * q * u,
+            "#ffcfa2",
+          );
       }
   });
   g(e(2.49, 0.62) * (1 - e(3.75, 0.65)), () => {
     const w = (1 - e(2.95, 0.95)) * e(2.48, 0.55),
       y = 402 + 220 * e(2.95, 0.95);
-    light(200, y, 49 + w * 400, '#fc883a');
-    light(200, y, 12 + w * 174, '#fff8c3');
-    spark(200, y, 12 + w * 66, '#fff1ab');
-    light(200, y, 110 + 220 * w, '#fffada', 0.028);
+    light(200, y, 49 + w * 400, "#fc883a");
+    light(200, y, 12 + w * 174, "#fff8c3");
+    spark(200, y, 12 + w * 66, "#fff1ab");
+    light(200, y, 110 + 220 * w, "#fffada", 0.028);
     for (const [x, b, u] of stars.slice(0, 85))
-      spark(200 + (x - 0.5) * 483 * w, y + (b - 0.5) * 721 * w, 3 * u, '#ffe6a0');
+      spark(
+        200 + (x - 0.5) * 483 * w,
+        y + (b - 0.5) * 721 * w,
+        3 * u,
+        "#ffe6a0",
+      );
   });
 }
 let start = 0,
@@ -112,7 +175,7 @@ let start = 0,
   scale,
   left,
   top;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function resize() {
   scale = Math.min(innerWidth / 400, innerHeight / 800, 1.2);
   left = (innerWidth - 400 * scale) / 2;
@@ -122,8 +185,8 @@ function resize() {
   canvas.height = Math.round(innerHeight * ratio);
   c.setTransform(scale * ratio, 0, 0, scale * ratio, left * ratio, top * ratio);
 }
-window.addEventListener('resize', resize);
-window.addEventListener('resize', () => {
+window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
   if (active && reduced) draw(performance.now());
 });
 canvas.onpointermove = (event) => {
@@ -143,7 +206,12 @@ function draw(now) {
   last = now;
   const clock = (now - start) / 1000;
   const t = reduced ? 11 : clock - (replaying ? 2 : 3.63);
-  c.clearRect(-left / scale - 1, -top / scale - 1, innerWidth / scale + 2, innerHeight / scale + 2);
+  c.clearRect(
+    -left / scale - 1,
+    -top / scale - 1,
+    innerWidth / scale + 2,
+    innerHeight / scale + 2,
+  );
   if (!replaying && t < 0.9) unwrap(clock);
   const still = t < 0 ? 0 : t;
   if (t >= 0 || replaying)
@@ -155,16 +223,23 @@ function draw(now) {
       const dx = 200 + zoom * 19 + tilt * 4,
         dy = 399 + zoom * (-200 + 302 * s((f - 0.4) / 3.8));
       c.translate(dx, dy);
-      c.transform(k * (1 - 0.029 * tilt * tilt), 0.012 * tilt, -0.018 * tilt, k, 0, 0);
+      c.transform(
+        k * (1 - 0.029 * tilt * tilt),
+        0.012 * tilt,
+        -0.018 * tilt,
+        k,
+        0,
+        0,
+      );
       c.translate(-200, -300);
-      garden(c, art, f, tilt, lightPoint, () => {
+      garden(c, preview || art, f, tilt, lightPoint, () => {
         c.translate(237, 456);
         c.rotate(-0.38 + 0.08 * tilt);
-        shape('M-21 13 L-9 0 H9 L21 13 V61 H-21Z', '#fff0db', '#eba366');
-        shape('M-3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', '#631025');
+        shape("M-21 13 L-9 0 H9 L21 13 V61 H-21Z", "#fff0db", "#eba366");
+        shape("M-3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "#631025");
         heart(0, 35, 3.15 + sin(f * 3) * 0.27);
-        tagButton.style.left = left + scale * (dx + 41) + 'px';
-        tagButton.style.top = top + scale * (dy + 151) + 'px';
+        tagButton.style.left = left + scale * (dx + 41) + "px";
+        tagButton.style.top = top + scale * (dy + 151) + "px";
       });
     });
   if (replaying && t < 0.4) {
@@ -177,20 +252,29 @@ function draw(now) {
           200 + (x - 0.5) * 287 * (1 - p) + b * cos(a),
           155 + y * 462 + p * (463 - y * 462) + b * sin(a),
           2 + u * 3,
-          '#ff8eab',
+          "#ff8eab",
         );
       });
-    g(s(clock / 1.8) * (1 - s(t / 0.38)), () => spark(200, 620, 22, '#ffbaaa'));
+    g(s(clock / 1.8) * (1 - s(t / 0.38)), () => spark(200, 620, 22, "#ffbaaa"));
   }
   if (t >= 10.72 && !done) {
     done = true;
-    document.body.dataset.stage = 'done';
-    document.querySelector('#memory').focus({ preventScroll: true });
+    document.body.dataset.stage = "done";
+    document.querySelector("#memory").focus({ preventScroll: true });
   }
   if (!reduced) requestAnimationFrame(draw);
 }
+export function pauseGarden(stop) {
+  if (stop) active = false;
+  else if (!active) {
+    active = true;
+    resize();
+    draw(performance.now());
+  }
+}
 export async function begin(replay = false) {
-  if (art.complete && !art.naturalWidth) art.src = 'assets/flowers.png?retry=' + Date.now();
+  if (art.complete && !art.naturalWidth)
+    art.src = "assets/flowers.png?retry=" + Date.now();
   await Promise.all([art.decode(), opening.decode()]);
   replaying = replay;
   done = false;
@@ -202,7 +286,7 @@ export async function begin(replay = false) {
     draw(start);
   }
 }
-document.addEventListener('visibilitychange', () => {
+document.addEventListener("visibilitychange", () => {
   if (document.hidden) paused = performance.now();
   else if (paused) {
     start += performance.now() - paused;

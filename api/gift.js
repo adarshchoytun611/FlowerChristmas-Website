@@ -47,6 +47,8 @@ module.exports = async function gift(req, res) {
       attempts.set(ip, a);
       return end(401);
     }
+    // Live checks use the same attempt limit and never start a session.
+    if (body.checkOnly === true) return end(204);
     attempts.delete(ip);
     const expiry = String(now + 3600000);
     res.setHeader(

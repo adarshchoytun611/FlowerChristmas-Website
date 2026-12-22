@@ -1,4 +1,4 @@
-import { garden } from "./bloom.js";
+import { garden, prepare } from "./bloom.js";
 const canvas = document.querySelector("#scene"),
   c = canvas.getContext("2d");
 const photo = document.querySelector("#box img"),
@@ -8,14 +8,27 @@ const tagButton = document.querySelector("#tag");
 const { sin, cos, PI } = Math;
 const clamp = (x) => Math.min(1, Math.max(0, x)),
   s = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
-let preview;
-document.querySelector("#type").onclick = async (e) => {
-  const btn = e.currentTarget;
-  preview = preview
-    ? null
-    : characters(art, 0, 0, art.width, art.height, 192, 288);
-  btn.setAttribute("aria-pressed", String(!!preview));
-  if (reduced) draw(performance.now());
+const rotation = document.querySelector("#type");
+let frozen = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  orbit = 0,
+  manual = 0,
+  drag = null,
+  oldTime = 0;
+function sync() {
+  const name = frozen ? "Resume rotation" : "Pause rotation";
+  rotation.title = name;
+  rotation.setAttribute("aria-label", name);
+  rotation.setAttribute("aria-pressed", String(frozen));
+  rotation
+    .querySelector("use")
+    .setAttribute("href", "assets/winter.svg#" + (frozen ? "Play" : "Pause"));
+}
+sync();
+rotation.onclick = () => {
+  frozen = !frozen;
+  sync();
+  oldTime = 0;
+  schedule();
 };
 export function characters(image, x, y, w, h, cols, rows) {
   const tile = document.createElement("canvas"),
@@ -171,7 +184,6 @@ let start = 0,
   last = 0,
   done = false,
   paused = 0,
-  lightPoint,
   scale,
   left,
   top;
@@ -183,24 +195,42 @@ function resize() {
   const ratio = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(innerWidth * ratio);
   canvas.height = Math.round(innerHeight * ratio);
+  c.imageSmoothingQuality = "high";
   c.setTransform(scale * ratio, 0, 0, scale * ratio, left * ratio, top * ratio);
 }
 window.addEventListener("resize", resize);
 window.addEventListener("resize", () => {
-  if (active && reduced) draw(performance.now());
+  if (active) schedule();
 });
-canvas.onpointermove = (event) => {
-  if (done)
-    lightPoint = [
-      ((event.clientX - left) / scale - 200) / 0.8 + 200,
-      ((event.clientY - top) / scale - 400) / 0.8 + 300,
-    ];
+canvas.onpointerdown = (e) => {
+  if (!done) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, start: manual };
 };
-canvas.onpointerleave = canvas.onpointerup = () => (lightPoint = null);
+canvas.onpointermove = (e) => {
+  if (!drag) return;
+  manual = Math.max(
+    -0.86,
+    Math.min(
+      0.86,
+      drag.start + (e.clientX - drag.x) / Math.max(200, scale * 300),
+    ),
+  );
+  schedule();
+};
+canvas.onlostpointercapture = () => {
+  drag = null;
+  schedule();
+};
+let raf = 0;
+function schedule() {
+  if (active && !raf) raf = requestAnimationFrame(draw);
+}
 function draw(now) {
+  raf = 0;
   if (!active) return;
-  if (done && now - last < 32) {
-    requestAnimationFrame(draw);
+  if (done && !reduced && now - last < 32) {
+    schedule();
     return;
   }
   last = now;
@@ -217,29 +247,29 @@ function draw(now) {
   if (t >= 0 || replaying)
     g(t < 0 ? 1 - s(clock / 0.79) : s(t / 0.34), () => {
       const f = t < 0 ? 11 : still;
-      const zoom = s((f - 0.35) / 5.85) * (1 - s((f - 7.9) / 2.89));
-      const k = 0.8 + 0.83 * zoom;
-      const tilt = reduced ? 0 : sin((f - 9) * 0.75) * s((f - 9) / 2);
-      const dx = 200 + zoom * 19 + tilt * 4,
-        dy = 399 + zoom * (-200 + 302 * s((f - 0.4) / 3.8));
-      c.translate(dx, dy);
-      c.transform(
-        k * (1 - 0.029 * tilt * tilt),
-        0.012 * tilt,
-        -0.018 * tilt,
-        k,
-        0,
-        0,
+      const zoom = s((f - 0.1) / 4.4) * (1 - s((f - 7.25) / 3.3));
+      const k = (innerWidth < 600 ? 0.83 : 0.894) + zoom * 0.36;
+      if (!frozen && !drag && oldTime && t > 0)
+        orbit += Math.min(0.1, (now - oldTime) / 1000);
+      oldTime = now;
+      const yaw = Math.max(
+        -0.78,
+        Math.min(0.78, 0.43 * sin(orbit * 0.46) + manual),
       );
+      const pitch = 0.085 * sin(orbit * 0.39);
+      c.translate(200, 399 + zoom * (-160 + 266 * s((f - 0.8) / 3.8)));
+      c.scale(k, k);
       c.translate(-200, -300);
-      garden(c, preview || art, f, tilt, lightPoint, () => {
-        c.translate(237, 456);
-        c.rotate(-0.38 + 0.08 * tilt);
+      garden(c, f, yaw, pitch, () => {
+        c.rotate(-0.38 + 0.06 * sin(yaw));
         shape("M-21 13 L-9 0 H9 L21 13 V61 H-21Z", "#fff0db", "#eba366");
         shape("M-3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "#631025");
         heart(0, 35, 3.15 + sin(f * 3) * 0.27);
-        tagButton.style.left = left + scale * (dx + 41) + "px";
-        tagButton.style.top = top + scale * (dy + 151) + "px";
+        const m = c.getTransform();
+        tagButton.style.left =
+          ((m.e + 35 * m.c) * innerWidth) / canvas.width + "px";
+        tagButton.style.top =
+          ((m.f + 35 * m.d) * innerHeight) / canvas.height + "px";
       });
     });
   if (replaying && t < 0.4) {
@@ -262,11 +292,14 @@ function draw(now) {
     document.body.dataset.stage = "done";
     document.querySelector("#memory").focus({ preventScroll: true });
   }
-  if (!reduced) requestAnimationFrame(draw);
+  if (!done || (!frozen && !drag)) schedule();
 }
 export function pauseGarden(stop) {
-  if (stop) active = false;
-  else if (!active) {
+  if (stop) {
+    active = false;
+    cancelAnimationFrame(raf);
+    raf = 0;
+  } else if (!active) {
     active = true;
     resize();
     draw(performance.now());
@@ -276,15 +309,17 @@ export async function begin(replay = false) {
   if (art.complete && !art.naturalWidth)
     art.src = "assets/flowers.png?retry=" + Date.now();
   await Promise.all([art.decode(), opening.decode()]);
+  prepare(art);
+  orbit = manual = oldTime = 0;
+  drag = null;
   replaying = replay;
   done = false;
-  lightPoint = null;
+
   resize();
   start = performance.now();
-  if (!active || reduced) {
-    active = true;
-    draw(start);
-  }
+  active = true;
+  cancelAnimationFrame(raf);
+  draw(start);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) paused = performance.now();

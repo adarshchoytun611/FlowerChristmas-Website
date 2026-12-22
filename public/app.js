@@ -36,13 +36,69 @@ function validate() {
         : "";
   return missing[0];
 }
+let timer,
+  probe,
+  revision = 0;
+function cancelCheck() {
+  clearTimeout(timer);
+  probe?.abort();
+  revision++;
+}
+function feedback(state, message) {
+  form.dataset.validation = state;
+  error.textContent = message;
+}
+function typing(e) {
+  if (waiting) return;
+  cancelCheck();
+  form.classList.remove("rejected");
+  touched.add(e.target);
+  const missing = validate();
+  form.dataset.validation = "";
+  if (missing || e.isComposing) return;
+  if (!username.value.trim() || !password.value.trim()) {
+    feedback(
+      "typing",
+      username.value.trim()
+        ? "Now enter your password."
+        : "Enter your username.",
+    );
+    return;
+  }
+  feedback("typing", "Typing…");
+  const current = revision;
+  timer = setTimeout(async () => {
+    probe = new AbortController();
+    feedback("checking", "Checking…");
+    try {
+      const response = await fetch("/api/gift", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...Object.fromEntries(new FormData(form)),
+          checkOnly: true,
+        }),
+        signal: probe.signal,
+      });
+      if (current !== revision) return;
+      if (response.status === 204)
+        feedback("valid", "Ready to unlock, chérie ♡");
+      else if (response.status === 401)
+        feedback("wrong", "Try again, choupinette.");
+      else if (response.status === 429)
+        feedback("wrong", "Give it a minute, then try again.");
+      else feedback("", "Tap Unlock to try again.");
+    } catch {
+      if (current === revision) feedback("", "Tap Unlock to try again.");
+    }
+  }, 640);
+}
 for (const field of [username, password]) {
-  for (const ev of ["input", "blur"])
-    field.addEventListener(ev, () => {
-      form.classList.remove("rejected");
-      touched.add(field);
-      validate();
-    });
+  field.addEventListener("input", typing);
+  field.addEventListener("compositionend", typing);
+  field.addEventListener("blur", () => {
+    if (!waiting && !field.value.trim()) typing({ target: field });
+  });
 }
 eye.onpointerdown = (e) => e.preventDefault();
 eye.onclick = () => {
@@ -159,6 +215,8 @@ let waiting = false;
 form.onsubmit = async (e) => {
   e.preventDefault();
   if (waiting) return;
+  cancelCheck();
+  form.dataset.validation = "";
   touched.add(username);
   touched.add(password);
   const invalid = validate();
@@ -168,6 +226,7 @@ form.onsubmit = async (e) => {
   }
   waiting = true;
   form.setAttribute("aria-busy", "true");
+  username.readOnly = password.readOnly = true;
   startAudio();
   error.textContent = "";
   let response;
@@ -192,6 +251,7 @@ form.onsubmit = async (e) => {
       [0, -7, 7, -5, 5, 0].map((x) => ({ translate: x + "px" })),
       400,
     );
+    username.readOnly = password.readOnly = false;
     waiting = false;
     return;
   }

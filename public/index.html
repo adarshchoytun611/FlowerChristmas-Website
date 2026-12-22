@@ -42,7 +42,7 @@
         <div id="pan">
           <div id="lodge">
             <div id="snow"></div>
-            <div id="fire"></div>
+            <canvas id="fire" aria-hidden="true"></canvas>
             <div id="twinkle"></div>
             <button class="band mine" aria-label="Holly headband"></button
             ><button class="band hers" aria-label="Flower headband"></button>
@@ -130,7 +130,7 @@
                 <svg><use href="assets/icons.svg#Eye" /></svg
                 ><svg><use href="assets/icons.svg#EyeOff" /></svg></button
             ></label>
-            <p role="alert" id="error"></p>
+            <p role="status" aria-live="polite" id="error"></p>
             <button class="primary" type="submit">
               Unlock my surprise
               <svg><use href="assets/icons.svg#ArrowRight" /></svg>
@@ -155,14 +155,16 @@
           id="scene"
           aria-label="A bouquet of pink lilies, roses and orchids growing from a spark"
         ></canvas>
-        <h2>For you, always.</h2>
+        <h2>For you, my princess</h2>
         <button id="tag" aria-label="Open our photograph"></button>
         <div class="controls">
           <button id="memory">
             <svg aria-hidden="true"><use href="assets/winter.svg#Heart" /></svg>
             Touch the card</button
           ><button id="surprise">
-            <svg aria-hidden="true"><use href="assets/winter.svg#Cat" /></svg>
+            <svg aria-hidden="true">
+              <use href="assets/winter.svg#Sparkles" />
+            </svg>
             Activate the surprise</button
           ><button
             id="home"
@@ -175,10 +177,10 @@
           ><button
             id="type"
             aria-pressed="false"
-            title="Preview ASCII flowers"
-            aria-label="Preview ASCII flowers"
+            title="Pause rotation"
+            aria-label="Pause rotation"
           >
-            <svg aria-hidden="true"><use href="assets/winter.svg#Type" /></svg>
+            <svg aria-hidden="true"><use href="assets/winter.svg#Pause" /></svg>
           </button>
           <button
             class="glass circle"

@@ -505,3 +505,85 @@ $("#surprise").onclick = async (e) => {
     button.disabled = false;
   }
 };
+
+// Track the reflection independently on each curved surface.
+for (const el of document.querySelectorAll(
+  "form,label,.primary,.padlock,.mini,.controls button,.pill,#sound button,#eye,#lodge button",
+)) {
+  el.addEventListener("pointermove", (e) => {
+    if (reduced || el.closest("form")?.inert) return;
+    const r = el.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--shineX", x * 100 + "%");
+    el.style.setProperty("--shineY", y * 100 + "%");
+    el.style.setProperty("--rx", (0.5 - y) * 6 + "deg");
+    el.style.setProperty("--ry", (x - 0.5) * 7 + "deg");
+  });
+}
+// The hearth is confined to the firebox. Its intensity stays steady as the
+// individual flame tips curl up above the logs.
+async function hearth() {
+  const canvas = $("#fire"),
+    img = new Image();
+  img.src = "assets/lodge.webp";
+  await img.decode();
+  const w = (canvas.width = 120),
+    h = (canvas.height = 116),
+    c = canvas.getContext("2d");
+  c.drawImage(img, 240, 472, w, h, 0, 0, w, h);
+  const base = c.getImageData(0, 0, w, h).data,
+    out = c.createImageData(w, h);
+  const { sin, cos, min, max } = Math;
+  let previous = 0,
+    frame = 0;
+  function paint(now) {
+    if (room.hidden) {
+      frame = 0;
+      return;
+    }
+    frame = requestAnimationFrame(paint);
+    if (now - previous < 32) return;
+    previous = now;
+    const t = now * 0.001;
+    for (let y = 0; y < h; y++) {
+      const height = (110 - y) / 110,
+        drift = sin(t * 2.8 + y * 0.061) * 7 + sin(y * 0.15 + t * 4.3) * 3;
+      for (let x = 0; x < w; x++) {
+        const k = 4 * (y * w + x),
+          edge = min(1, x / 12, (w - 1 - x) / 12, y / 9, (h - 1 - y) / 8);
+        const intensity = max(0, min(1, (base[k] - base[k + 2] - 54) / 110));
+        const amount = edge * intensity * height;
+        const dx = drift + 4 * sin(t * 4 + y * 0.1 + x * 0.16);
+        const dy =
+          9 * sin(x * 0.21 + t * 3.5 + y * 0.06) +
+          5 * cos(x * 0.34 - t * 2.7 + y * 0.11);
+        const u = min(w - 1.01, max(0, x + dx * amount)),
+          v = min(h - 1.01, max(0, y + dy * amount));
+        const i = (Math.floor(v) * w + Math.floor(u)) * 4,
+          fx = u % 1,
+          fy = v % 1;
+        const heat = 1 + 0.038 * amount * sin(0.16 * x + y * 0.1 + t * 5);
+        for (let j = 0; j < 3; j++) {
+          const n = i + j,
+            m = n + w * 4;
+          out.data[k + j] =
+            heat *
+            ((base[n] * (1 - fx) + base[n + 4] * fx) * (1 - fy) +
+              (base[m] * (1 - fx) + base[m + 4] * fx) * fy);
+        }
+        out.data[k + 3] = 255 * edge;
+      }
+    }
+    c.putImageData(out, 0, 0);
+  }
+  const watch = () => {
+    if (!room.hidden && !frame) frame = requestAnimationFrame(paint);
+  };
+  new MutationObserver(watch).observe(room, {
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
+  watch();
+}
+if (!reduced) hearth().catch(() => ($("#fire").hidden = true));

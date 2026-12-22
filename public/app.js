@@ -1,0 +1,375 @@
+import { begin } from './scene.js';
+const $ = (s) => document.querySelector(s),
+  body = document.body;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const animate = (el, keyframes, ms, delay = 0) =>
+  el.animate(keyframes, {
+    duration: reduced ? 1 : ms,
+    delay: reduced ? 0 : delay,
+    easing: 'cubic-bezier(.32,0,.18,1)',
+    fill: 'forwards',
+  }).finished;
+const form = $('form'),
+  password = $('#password'),
+  error = $('#error'),
+  box = $('#box'),
+  hint = $('#hint');
+
+const eye = $('#eye'),
+  username = form.elements.username;
+const touched = new Set();
+function validate() {
+  const missing = [];
+  for (const field of [username, password]) {
+    const empty = field.value.trim().length === 0;
+    if (empty && touched.has(field)) missing.push(field);
+    field.setAttribute('aria-invalid', String(empty && touched.has(field)));
+    field.setAttribute('aria-describedby', 'error');
+    field.closest('label').classList.toggle('complete', !empty);
+  }
+  error.textContent =
+    missing.length === 2
+      ? 'Enter your username and password.'
+      : missing.length
+        ? 'Enter your ' + missing[0].name + '.'
+        : '';
+  return missing[0];
+}
+for (const field of [username, password]) {
+  for (const ev of ['input', 'blur'])
+    field.addEventListener(ev, () => {
+      touched.add(field);
+      validate();
+    });
+}
+eye.onpointerdown = (e) => e.preventDefault();
+eye.onclick = () => {
+  const show = password.type === 'password';
+  const a = password.selectionStart,
+    b = password.selectionEnd;
+  password.type = show ? 'text' : 'password';
+  password.setSelectionRange(a, b);
+  eye.setAttribute('aria-pressed', String(show));
+  eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  password.animate([{ opacity: 0.52 }, { opacity: 1 }], { duration: reduced ? 0 : 180 });
+};
+
+const dust = $('#dust'),
+  ctx = dust.getContext('2d'),
+  hearts = [];
+const flakes = Array.from({ length: 77 }, () => [Math.random(), Math.random(), Math.random()]);
+function size() {
+  const ratio = Math.min(devicePixelRatio, 2);
+  dust.width = innerWidth * ratio;
+  dust.height = innerHeight * ratio;
+  ctx.scale(ratio, ratio);
+}
+size();
+window.addEventListener('resize', size);
+function pixel(x, y, w, opacity) {
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = '#ffecf5';
+  ctx.shadowBlur = 8;
+  ctx.shadowColor = '#ff066a';
+  ['0110110', '1001001', '1000001', '0100010', '0010100', '0001000'].forEach((row, j) =>
+    [...row].forEach((a, i) => {
+      if (+a) ctx.fillRect(x + (i - 3) * w, y + j * w, w + 0.15, w + 0.15);
+    }),
+  );
+  ctx.shadowBlur = 0;
+}
+let previous = -1000;
+function atmosphere(ms) {
+  requestAnimationFrame(atmosphere);
+  if (ms - previous < 32) return;
+  previous = ms;
+  const t = reduced ? 0 : ms / 1000,
+    stage = body.dataset.stage;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (stage === 'garden') return;
+  ctx.fillStyle = '#fff';
+  flakes.forEach(([a, b, d], i) => {
+    const x = a * innerWidth + 12 * Math.sin(t * 0.55 + i),
+      y = (b * innerHeight + t * (9 + 19 * d)) % innerHeight;
+    ctx.globalAlpha = (stage === 'done' ? 0.22 : 0.52) + 0.18 * Math.cos(i + t * 2);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.5 + d, 0, Math.PI * 2);
+    ctx.fill();
+    if (i % 9 === 0) {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        let ang = (k * Math.PI) / 3 + t * 0.23;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 5 * Math.cos(ang), y + 5 * Math.sin(ang));
+      }
+      ctx.stroke();
+    }
+  });
+  if (stage !== 'login') return;
+  for (let i = 0; i < 4; i++)
+    pixel(
+      innerWidth * (i % 2 ? 0.83 : 0.13),
+      innerHeight * (i < 2 ? 0.14 : 0.85) + 22 * Math.sin(i * 8 + t),
+      2 + i * 0.35,
+      0.9,
+    );
+  for (let i = hearts.length - 1; i >= 0; i--) {
+    let [x, y, birth] = hearts[i],
+      f = (ms - birth) / 1320;
+    if (f >= 1) hearts.splice(i, 1);
+    else pixel(x + Math.sin(f * 7) * 11, y - 112 * f, 2 + 1.2 * Math.sin(f * 3), 1 - f);
+  }
+}
+requestAnimationFrame(atmosphere);
+let lastTouch = 0;
+function trail(e) {
+  if (reduced || body.dataset.stage !== 'login' || e.target.closest('input,button,label')) return;
+  if (e.type === 'pointermove' && (!e.buttons || e.timeStamp - lastTouch < 65)) return;
+  lastTouch = e.timeStamp;
+  hearts.push([e.clientX, e.clientY, performance.now()]);
+}
+window.addEventListener('pointerdown', trail);
+window.addEventListener('pointermove', trail);
+
+let waiting = false;
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  if (waiting) return;
+  touched.add(username);
+  touched.add(password);
+  const invalid = validate();
+  if (invalid) {
+    invalid.focus();
+    return;
+  }
+  waiting = true;
+  error.textContent = '';
+  let response;
+  try {
+    response = await fetch('/api/gift', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+  } catch {}
+  if (!response?.ok) {
+    error.textContent =
+      response?.status === 401
+        ? 'Try again, pretty girl ♡'
+        : response?.status === 429
+          ? 'Give it a minute, then try again.'
+          : 'Please check your connection or server.';
+    await animate(
+      $('.padlock'),
+      [0, -7, 7, -5, 5, 0].map((x) => ({ translate: x + 'px' })),
+      400,
+    );
+    waiting = false;
+    return;
+  }
+  document.activeElement.blur();
+  form.inert = true;
+  const lock = $('.padlock');
+  await animate(lock, [{ scale: 1 }, { scale: 1.18 }], 250);
+  await animate(
+    $('.shackle'),
+    [
+      { transform: 'translateY(0)' },
+      { transform: 'translateY(-16px)', offset: 0.36 },
+      { transform: 'translateY(-16px) rotate(-53deg)', offset: 0.83 },
+      { transform: 'translateY(-16px) rotate(-46deg)' },
+    ],
+    840,
+  );
+  lock.classList.add('opened');
+  await animate($('.case'), [{ boxShadow: '0 0 36px #ffb0ce' }, { boxShadow: '0 0 20px #ff5689' }], 540);
+  const rect = lock.getBoundingClientRect();
+  animate(form, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(36px) scale(.9)' }], 470);
+  animate(
+    lock,
+    [
+      { transform: 'none' },
+      {
+        transform: 'translateY(' + (innerHeight / 2 - rect.top - rect.height / 2) + 'px) scale(1.65)',
+        offset: 0.63,
+      },
+      {
+        transform: 'translateY(' + (innerHeight / 2 - rect.top - rect.height / 2) + 'px) scale(16)',
+        opacity: 0,
+      },
+    ],
+    990,
+  );
+  const flash = animate(
+    $('#portal'),
+    [
+      { opacity: 0, transform: 'scale(.1)' },
+      { opacity: 1, transform: 'scale(3)', offset: 0.42 },
+      { opacity: 0, transform: 'scale(5)' },
+    ],
+    1070,
+    610,
+  );
+  await animate($('#login'), [{ opacity: 1 }, { opacity: 0 }], 310, 690);
+  $('#login').hidden = true;
+  body.dataset.stage = 'gift';
+  $('#present').hidden = false;
+  await Promise.all([
+    flash,
+    animate(
+      $('#present'),
+      [
+        { opacity: 0, transform: 'scale(.7)' },
+        { opacity: 1, transform: 'scale(1)' },
+      ],
+      950,
+    ),
+  ]);
+  if (body.dataset.stage === 'gift') box.focus({ preventScroll: true });
+  $('#photo').src = '/api/gift';
+};
+
+let taps = 0,
+  jiggle;
+async function openGift() {
+  if (body.dataset.stage !== 'gift' || taps >= 2) return;
+  if (++taps === 1) {
+    hint.textContent = 'Go on, open it ♡';
+    box.setAttribute('aria-label', 'Open your present');
+    jiggle = animate(
+      box,
+      [
+        { scale: '1 1', rotate: '0deg', top: '51%' },
+        { scale: '1.08 .88', rotate: '-2deg', top: '51%', offset: 0.18 },
+        { scale: '.95 1.07', rotate: '4deg', top: '47%', offset: 0.44 },
+        { scale: '1.05 .94', rotate: '-2deg', top: '51%', offset: 0.67 },
+        { scale: '.99 1.02', rotate: '1deg', top: '50.4%', offset: 0.84 },
+        { scale: '1 1', rotate: '0deg', top: '51%' },
+      ],
+      820,
+    );
+    return;
+  }
+  await jiggle;
+
+  body.dataset.stage = 'garden';
+  $('#garden').hidden = false;
+  try {
+    await begin();
+  } catch {
+    body.dataset.stage = 'gift';
+    taps = 1;
+    hint.textContent = 'Tap to retry';
+    $('#garden').hidden = true;
+    return;
+  }
+  box.hidden = true;
+  await animate($('#present'), [{ opacity: 1 }, { opacity: 0 }], 540);
+  $('#present').hidden = true;
+}
+box.onclick = hint.onclick = openGift;
+$('#replay').onclick = async () => {
+  body.dataset.stage = 'garden';
+  await begin(true);
+};
+const modal = $('dialog');
+
+const print = $('figure'),
+  back = $('#back');
+let moving = false;
+function origin() {
+  const a = $('#tag').getBoundingClientRect(),
+    b = print.getBoundingClientRect();
+  return (
+    'translate(' +
+    (a.left + a.width / 2 - b.left - b.width / 2) +
+    'px,' +
+    (a.top + a.height / 2 - b.top - b.height / 2) +
+    'px) scale(.09) rotate(-23deg)'
+  );
+}
+$('#memory').onclick = $('#tag').onclick = async () => {
+  if (moving || modal.open) return;
+  moving = true;
+  if (!$('#photo').naturalWidth) $('#photo').src = '/api/gift?retry=' + Date.now();
+  modal.showModal();
+  print.getAnimations().forEach((a) => a.cancel());
+  const from = origin();
+  animate(
+    back,
+    [
+      { opacity: 0, translate: '0 12px' },
+      { opacity: 1, translate: '0 0' },
+    ],
+    410,
+    640,
+  );
+  await animate(
+    print,
+    [
+      { transform: from, opacity: 0 },
+      { transform: 'translate(6%,13%) scale(.72) rotate(8deg)', opacity: 1, offset: 0.46 },
+      { transform: 'translateY(-2%) scale(1.025) rotate(-6deg)', offset: 0.78 },
+      { transform: 'rotate(-5deg)', opacity: 1 },
+    ],
+    1050,
+  );
+  moving = false;
+};
+async function closePhoto() {
+  if (moving) return;
+  moving = true;
+  animate(back, [{ opacity: 1 }, { opacity: 0 }], 160);
+  await animate(
+    print,
+    [
+      { transform: 'rotate(-5deg)', opacity: 1 },
+      { transform: origin(), opacity: 0 },
+    ],
+    490,
+  );
+  modal.close();
+  moving = false;
+}
+back.onclick = closePhoto;
+modal.oncancel = (e) => {
+  e.preventDefault();
+  closePhoto();
+};
+modal.onclick = (e) => {
+  if (e.target === modal) closePhoto();
+};
+
+$('#photo').onerror = () => {
+  $('#photo').alt = 'Please reload and unlock your gift again.';
+};
+
+let noteTimer,
+  noteIndex = 0;
+const notes = [
+  "Santa knows you're cute ♡",
+  'Made with love and questionable coding hours.',
+  "You're on my nice list.",
+  "No refunds. You're stuck with me ♡",
+];
+document.querySelectorAll('.mini').forEach(
+  (button) =>
+    (button.onclick = () => {
+      const note = $('#secret');
+      note.textContent = notes[noteIndex++ % notes.length];
+      animate(
+        note,
+        [
+          { opacity: 0, translate: '0 12px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        260,
+      );
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => {
+        note.textContent = '';
+      }, 2900);
+    }),
+);

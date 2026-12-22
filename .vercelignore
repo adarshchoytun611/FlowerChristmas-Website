@@ -1,0 +1,5 @@
+.env*
+private.webp
+*.zip
+.vscode/
+README.md

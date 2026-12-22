@@ -1,0 +1,15 @@
+{
+  "name": "flower-christmas-website",
+  "version": "1.2.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node scripts/start.js",
+    "setup": "node scripts/setup.js",
+    "build": "node scripts/check.js",
+    "dev": "node scripts/start.js",
+    "test": "node scripts/test.js"
+  }
+}

@@ -2,32 +2,133 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
     <meta name="theme-color" content="#090207" />
     <meta name="robots" content="noindex,nofollow" />
     <title>Just for you ♡</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="preload" href="assets/title.ttf" as="font" type="font/ttf" crossorigin />
+    <link
+      rel="preload"
+      href="assets/title.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
     <script type="module" src="app.js"></script>
+    <link rel="stylesheet" href="winter.css" />
+    <link rel="preload" href="assets/under-tree.webp" as="image" />
   </head>
   <body data-stage="login">
     <div id="aurora"></div>
     <canvas id="dust" aria-hidden="true"></canvas>
+    <input id="localSong" type="file" hidden accept="audio/*" />
+    <nav id="sound">
+      <button aria-label="Music" title="Music" id="music" aria-pressed="true">
+        <svg aria-hidden="true">
+          <use href="assets/winter.svg#Music" />
+        </svg></button
+      ><button
+        aria-label="Sound effects"
+        title="Sound effects"
+        id="effects"
+        aria-pressed="true"
+      >
+        <svg aria-hidden="true"><use href="assets/winter.svg#Volume2" /></svg>
+      </button>
+      <button id="logout" hidden title="Log out" aria-label="Log out">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M10 17l5-5-5-5m5 5H2m12-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </nav>
+    <dialog id="confirmLogout" class="glass" aria-labelledby="question">
+      <div class="dedication">A ♡ R</div>
+      <h2 id="question">Log out, chérie?</h2>
+      <p>Are you sure you want to go back to the lock screen?</p>
+      <div>
+        <button id="stay" class="glass pill" autofocus>Stay here</button
+        ><button id="leave" class="primary">Log out</button>
+      </div>
+      <small role="alert"></small>
+    </dialog>
     <main>
+      <section id="room" hidden>
+        <div id="pan">
+          <div id="lodge">
+            <div id="snow"></div>
+            <canvas id="fire" aria-hidden="true"></canvas>
+            <div id="twinkle"></div>
+            <button class="band mine" aria-label="Holly headband"></button
+            ><button class="band hers" aria-label="Flower headband"></button>
+            <button id="kiss" aria-label="Mistletoe"></button>
+            <button id="under" aria-label="Select your gift" disabled>
+              <img src="assets/gift.webp" alt="" />
+            </button>
+          </div>
+        </div>
+        <div id="dark"></div>
+        <div id="count">
+          <svg aria-hidden="true"><use href="assets/winter.svg#Mail" /></svg
+          ><span>0 / 5</span>
+        </div>
+        <button id="west" aria-label="Look left">
+          <svg aria-hidden="true">
+            <use href="assets/winter.svg#ChevronLeft" />
+          </svg></button
+        ><button id="east" aria-label="Look right">
+          <svg aria-hidden="true">
+            <use href="assets/winter.svg#ChevronRight" />
+          </svg>
+        </button>
+        <div id="clue" role="status"></div>
+        <button class="glass" id="returnFlowers" hidden>
+          Back to the flowers ♡
+        </button>
+      </section>
       <section id="login" class="screen">
-        <button type="button" class="mini left" aria-label="Open a tiny Christmas surprise">
+        <div id="baubles">
+          <button aria-label="Ring the little pink ornament"></button
+          ><button aria-label="Ring the left ruby ornament"></button
+          ><button aria-label="Ring the right ruby ornament"></button
+          ><button aria-label="Ring the little rose ornament"></button>
+        </div>
+        <button
+          type="button"
+          class="mini left"
+          aria-label="Open a tiny Christmas surprise"
+        >
           <svg><use href="assets/icons.svg#Gift" /></svg>
         </button>
-        <button type="button" class="mini right" aria-label="Open another tiny surprise">
+        <button
+          type="button"
+          class="mini right"
+          aria-label="Open another tiny surprise"
+        >
           <svg><use href="assets/icons.svg#Gift" /></svg>
         </button>
         <span id="secret" role="status"></span>
         <div class="gate">
-          <div class="padlock" aria-hidden="true">
+          <div
+            class="padlock"
+            role="button"
+            tabindex="0"
+            aria-label="Try the lock"
+          >
             <div class="shackle"></div>
             <div class="case"><i class="pixel"></i></div>
           </div>
           <form id="credentials" novalidate class="glass">
+            <div class="dedication">
+              <span>A</span><svg><use href="assets/winter.svg#Heart" /></svg
+              ><span>R</span>
+            </div>
             <h1>Just for you</h1>
             <label
               ><svg><use href="assets/icons.svg#UserRound" /></svg
@@ -55,34 +156,72 @@
                 type="password"
                 placeholder="Password"
                 required
-                maxlength="256" /><button type="button" id="eye" aria-label="Show password">
+                maxlength="256" /><button
+                type="button"
+                id="eye"
+                aria-label="Show password"
+              >
                 <svg><use href="assets/icons.svg#Eye" /></svg
                 ><svg><use href="assets/icons.svg#EyeOff" /></svg></button
             ></label>
-            <p role="alert" id="error"></p>
+            <p role="status" aria-live="polite" id="error"></p>
             <button class="primary" type="submit">
-              Unlock my surprise <svg><use href="assets/icons.svg#ArrowRight" /></svg>
+              Unlock my surprise
+              <svg><use href="assets/icons.svg#ArrowRight" /></svg>
             </button>
           </form>
         </div>
       </section>
+      <div id="afterglow"></div>
       <section id="present" class="screen" hidden>
-        <h2>Merry Christmas,<br /><em>pretty girl.</em></h2>
+        <h2>Merry Christmas,<br /><em>my choupinette.</em></h2>
         <button id="box" aria-label="Tap your present">
-          <img src="assets/gift.webp" alt="Emerald glass present with a red bow" draggable="false" />
+          <img
+            src="assets/gift.webp"
+            alt="Emerald glass present with a red bow"
+            draggable="false"
+          />
         </button>
-        <button id="hint" class="pill glass">Tap your present</button>
+        <button id="hint" class="pill glass">Give it a little tap</button>
       </section>
       <section id="garden" class="screen" hidden>
         <canvas
           id="scene"
           aria-label="A bouquet of pink lilies, roses and orchids growing from a spark"
         ></canvas>
-        <h2>For you, always.</h2>
+        <h2>For you, my princess</h2>
         <button id="tag" aria-label="Open our photograph"></button>
         <div class="controls">
-          <button id="memory">Tap the heart</button>
-          <button class="glass circle" id="replay" aria-label="Replay bloom" title="Replay bloom">
+          <button id="memory">
+            <svg aria-hidden="true"><use href="assets/winter.svg#Heart" /></svg>
+            Touch the card</button
+          ><button id="surprise">
+            <svg aria-hidden="true">
+              <use href="assets/winter.svg#Sparkles" />
+            </svg>
+            Activate the surprise</button
+          ><button
+            id="home"
+            title="Back to the chalet"
+            aria-label="Back to the chalet"
+          >
+            <svg aria-hidden="true">
+              <use href="assets/winter.svg#House" />
+            </svg></button
+          ><button
+            id="type"
+            aria-pressed="false"
+            title="Pause rotation"
+            aria-label="Pause rotation"
+          >
+            <svg aria-hidden="true"><use href="assets/winter.svg#Pause" /></svg>
+          </button>
+          <button
+            class="glass circle"
+            id="replay"
+            aria-label="Replay bloom"
+            title="Replay bloom"
+          >
             <svg><use href="assets/icons.svg#RotateCcw" /></svg>
           </button>
         </div>
@@ -90,15 +229,29 @@
       <dialog id="polaroid">
         <figure>
           <img id="photo" alt="Our favourite silly selfie" /><span
-            class="pressed-flower"
+            class="band mine"
             aria-hidden="true"
           ></span
-          ><i class="pixel tiny-heart" aria-hidden="true"></i><i class="pixel"></i>
-          <figcaption>My favourite kind of chaos.</figcaption>
+          ><span class="band hers"></span><span class="sprig"></span
+          ><i class="pixel"></i>
+          <figcaption>My princess</figcaption>
         </figure>
         <button class="glass pill" id="back">
-          <svg><use href="assets/icons.svg#ArrowLeft" /></svg>Back to the flowers
+          <svg><use href="assets/icons.svg#ArrowLeft" /></svg>Back to the
+          flowers
         </button>
+      </dialog>
+      <div id="greeting" role="status" hidden>Merry Christmas babyyy ♡</div>
+      <span id="petal" aria-hidden="true" hidden>
+        .:+:. :%@@%: .+@@%+. :%#: +.</span
+      >
+      <canvas id="kitten" hidden aria-label="Christmas kitten"></canvas>
+      <dialog id="letter">
+        <button aria-label="Close note">
+          <svg aria-hidden="true"><use href="assets/winter.svg#X" /></svg>
+        </button>
+        <p></p>
+        <small>♡</small>
       </dialog>
     </main>
     <div id="portal"></div>

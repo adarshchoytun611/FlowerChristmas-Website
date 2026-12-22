@@ -10,7 +10,7 @@ function check() {
     throw Error('Check GIFT_USER, GIFT_PASSWORD and GIFT_SECRET in .env.local or Vercel. See README.md.');
   }
   if (!fs.existsSync('lib/photo.bin')) throw Error('Missing lib/photo.bin. Run npm run setup in the original project.');
-  for (const file of ['index.html','style.css','app.js','scene.js','bloom.js','assets/gift.webp','assets/flowers.png','assets/opening.webp','assets/icons.svg','assets/hand.ttf','assets/ui.ttf','assets/title.ttf']) {
+  for (const file of ['index.html','style.css','app.js','scene.js','bloom.js','assets/under-tree.webp','assets/just-the-two-of-us.mp3','assets/noel.webp','assets/winter.svg','assets/antlers.webp','assets/kitten.webp','winter.css','winter.js','assets/gift.webp','assets/flowers.png','assets/opening.webp','assets/icons.svg','assets/hand.ttf','assets/ui.ttf','assets/title.ttf']) {
     if (!fs.existsSync('public/'+file)) throw Error('Missing public/'+file);
   }
   const bytes = fs.readFileSync('lib/photo.bin');

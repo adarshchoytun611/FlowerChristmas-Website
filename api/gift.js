@@ -11,6 +11,11 @@ module.exports = async function gift(req, res) {
     res.end(message);
   };
   const { GIFT_SECRET: secret, GIFT_USER: user, GIFT_PASSWORD: password, VERCEL } = process.env;
+  if (req.method === 'DELETE') {
+    res.setHeader('Set-Cookie', 'present=; Path=/api; Max-Age=0; HttpOnly; SameSite=Strict' +
+      (VERCEL || req.headers['x-forwarded-proto']==='https' ? '; Secure' : ''));
+    return end(204);
+  }
   if (!user || !password || !/^[a-f0-9]{64}$/i.test(secret || '') || (VERCEL && password === 'unwrap-me'))
     return end(503);
   const sign = (expiry) =>
@@ -47,6 +52,8 @@ module.exports = async function gift(req, res) {
       attempts.set(ip, a);
       return end(401);
     }
+    // Live checks use the same attempt limit and never start a session.
+    if (body.checkOnly === true) return end(204);
     attempts.delete(ip);
     const expiry = String(now + 3600000);
     res.setHeader(

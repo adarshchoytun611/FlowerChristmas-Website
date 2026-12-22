@@ -5,7 +5,7 @@ const gift = require('../api/gift');
 const types = {
   html:'text/html; charset=utf-8', css:'text/css; charset=utf-8',
   js:'text/javascript; charset=utf-8', webp:'image/webp', png:'image/png',
-  ttf:'font/ttf', svg:'image/svg+xml'
+  mp3:'audio/mpeg', ttf:'font/ttf', svg:'image/svg+xml'
 };
 function createServer() {
   return http.createServer(async (req,res)=>{
@@ -26,7 +26,21 @@ function createServer() {
       res.writeHead(404);return res.end();
     }
     res.setHeader('Content-Type',types[path.extname(file).slice(1)]||'text/plain');
-    fs.createReadStream('public'+file).on('error',()=>res.destroy()).pipe(res);
+    const size=fs.statSync('public'+file).size;
+    let start=0,end=size-1;
+    if(file.endsWith('.mp3')){
+      res.setHeader('Accept-Ranges','bytes');
+      const r=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
+      if(r){
+        start=Number(r[1]); if(r[2])end=Math.min(end,Number(r[2]));
+        if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end();}
+        res.statusCode=206;
+        res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size);
+      }
+      res.setHeader('Content-Length',end-start+1);
+    }
+    if(req.method==='HEAD')return res.end();
+    fs.createReadStream('public'+file,file.endsWith('.mp3')?{start,end}:{}).on('error',()=>res.destroy()).pipe(res);
   });
 }
 if (require.main===module) {

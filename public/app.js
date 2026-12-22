@@ -1,5 +1,5 @@
 import { enter, tone, startAudio } from "./winter.js";
-import { begin } from "./scene.js";
+import { begin, pauseGarden } from "./scene.js";
 const $ = (s) => document.querySelector(s),
   body = document.body;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -349,7 +349,7 @@ async function openGift() {
   await jiggle;
   tone(523);
   tone(784, 0.35);
-  tone(1047, 1.9);
+  tone(1047, 2.7);
 
   body.dataset.stage = "garden";
   $("#garden").hidden = false;
@@ -375,7 +375,8 @@ const modal = $("#polaroid");
 
 const print = $("figure"),
   back = $("#back");
-let moving = false;
+let moving = false,
+  closeRequested = false;
 function origin() {
   const a = $("#tag").getBoundingClientRect(),
     b = print.getBoundingClientRect();
@@ -392,6 +393,8 @@ $("#memory").onclick = $("#tag").onclick = async () => {
   moving = true;
   if (!$("#photo").naturalWidth)
     $("#photo").src = "/api/gift?retry=" + Date.now();
+  closeRequested = false;
+  pauseGarden(true);
   modal.showModal();
   print.getAnimations().forEach((a) => a.cancel());
   const from = origin();
@@ -419,9 +422,13 @@ $("#memory").onclick = $("#tag").onclick = async () => {
     1280,
   );
   moving = false;
+  if (closeRequested) closePhoto();
 };
 async function closePhoto() {
-  if (moving) return;
+  if (moving) {
+    closeRequested = true;
+    return;
+  }
   moving = true;
   animate(back, [{ opacity: 1 }, { opacity: 0 }], 160);
   await animate(
@@ -433,6 +440,7 @@ async function closePhoto() {
     810,
   );
   modal.close();
+  pauseGarden(false);
   moving = false;
 }
 back.onclick = closePhoto;
@@ -473,5 +481,61 @@ document.querySelectorAll(".mini").forEach(
       noteTimer = setTimeout(() => {
         note.textContent = "";
       }, 2900);
+    }),
+);
+
+const bells = [...document.querySelectorAll("#baubles button")];
+const wishes = [
+  "Me + you, choupinette ♡",
+  "A little kiss for my babyyy",
+  "Joyeux Noël, ma princesse",
+  "You make December my favourite month.",
+];
+bells.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      startAudio();
+      tone([523, 659, 784, 1046][i]);
+      b.classList.add("rung");
+      const full = bells.every((item) => item.classList.contains("rung"));
+      const toast = $("#secret");
+      clearTimeout(noteTimer);
+      toast.textContent = full ? "Four little wishes, all for R ♡" : wishes[i];
+      if (full) {
+        bells.forEach((item, n) => {
+          item.classList.remove("rung");
+          tone([523, 659, 784, 1046][n], 0.22 + n * 0.16);
+        });
+      }
+      if (!reduced) {
+        const r = b.getBoundingClientRect();
+        for (let j = 0; j < (full ? 24 : 7); j++) {
+          const el = document.createElement("span");
+          el.className = "heartPop";
+          el.textContent = "♥";
+          el.style.left = r.x + r.width / 2 + "px";
+          el.style.top = r.y + r.height / 2 + "px";
+          $("#login").append(el);
+          const angle = j * 2.4,
+            dist = (full ? 160 : 70) * (1 + Math.random());
+          el.animate(
+            [
+              { opacity: 0, transform: "scale(.25)" },
+              { opacity: 1, offset: 0.23 },
+              {
+                opacity: 0,
+                transform:
+                  "translate(" +
+                  Math.cos(angle) * dist +
+                  "px," +
+                  (Math.sin(angle) * dist - 70) +
+                  "px) rotate(25deg)",
+              },
+            ],
+            { duration: 1100 + j * 18, easing: "ease-out" },
+          ).onfinish = () => el.remove();
+        }
+      }
+      noteTimer = setTimeout(() => (toast.textContent = ""), 2700);
     }),
 );

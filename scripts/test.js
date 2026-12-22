@@ -22,6 +22,13 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(photo.status,200);
     assert.equal(photo.headers.get('content-type'),'image/webp');
     assert.equal(Buffer.from(await photo.arrayBuffer()).toString('ascii',8,12),'WEBP');
-    console.log('Passed: website files, private paths, login, session and photo.');
+    const logout=await fetch(url+'/api/gift',{method:'DELETE',headers:{cookie}});
+    assert.equal(logout.status,204);
+    assert.match(logout.headers.get('set-cookie'),/present=; Path=\/api; Max-Age=0/);
+    const music=await fetch(url+'/assets/just-the-two-of-us.mp3',{headers:{range:'bytes=0-31'}});
+    assert.equal(music.status,206);
+    assert.equal(music.headers.get('content-type'),'audio/mpeg');
+    assert.equal((await music.arrayBuffer()).byteLength,32);
+    console.log('Passed: logout, music range requests, website files, private paths, login, session and photo.');
   } finally {server.close();}
 });

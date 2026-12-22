@@ -198,6 +198,144 @@ export function prepare(art) {
         }
       }
     }
+  // A rear layer of cupped roses holds the silhouette together as the lilies turn.
+  const extra = [
+    [125, 284, 43, 9, 3.6],
+    [209, 276, 53, -20, 3.1],
+    [244, 171, 48, -33, 4.5],
+    [116, 170, 45, -38, 4.9],
+    [176, 126, 40, -26, 4.3],
+    [89, 345, 32, 5, 4.8],
+    [241, 359, 30, -11, 5.1],
+    [53, 219, 29, 8, 5.6],
+    [282, 248, 35, -9, 4.8],
+    [332, 179, 29, -20, 5.8],
+  ];
+  extra.forEach(([cx, cy, r, z, start], n) => {
+    const id = blooms.length;
+    blooms.push([cx, cy, r, start, "rose", 0]);
+    depth.push(z);
+    const blush = n === 5 || n === 6 || n === 9 || n === 7;
+    for (let layer = 0; layer < 5; layer++) {
+      const petals = 3 + layer,
+        radius = r * (0.22 + 0.195 * layer);
+      for (let petal = 0; petal < petals; petal++) {
+        const dir = (petal * 2 * PI) / petals + layer * 2.4 + n;
+        for (let i = -12; i <= 12; i++) {
+          const u = i / 12,
+            a = dir + (u * 3.9) / petals;
+          const lip = 1 - 0.18 * u * u + 0.065 * sin(4 * u + petal);
+          for (let j = 0; j <= 8; j++) {
+            const v = j / 8,
+              d = radius * lip * (0.53 + 0.47 * v);
+            const curl = sin(PI * v) * 0.14 + 0.35 * v - 0.13 * u * u;
+            const xx = cx + cos(a) * d + sin(n) * v * 3,
+              yy = cy + sin(a) * d * (0.82 + 0.12 * sin(n)) + u * cos(n) * 4;
+            const zz = z + r * (0.42 - layer * 0.095 + curl) + 0.18 * (yy - cy);
+            const b =
+              (0.2 + 0.77 * v * v) *
+              (0.7 + 0.5 * rand()) *
+              (0.86 + 0.16 * sin(a - 2)) *
+              (1 - 0.28 * u * u);
+            point(
+              xx,
+              yy,
+              zz,
+              327 * b,
+              blush ? 104 * b : 19 * b,
+              blush ? 155 * b : 68 * b,
+              5 + Math.floor(v * 6),
+              start + 0.17 * layer + 0.34 * v,
+              id,
+            );
+          }
+        }
+      }
+    }
+  });
+  // Curved leaves fold around the stems, with a thin highlighted central vein.
+  for (const [tx, ty, z] of [
+    [18, 312, -12],
+    [27, 161, -44],
+    [69, 392, -18],
+    [359, 327, -52],
+    [352, 217, -30],
+    [295, 65, -69],
+    [215, 39, -80],
+    [163, 70, -61],
+    [302, 374, -64],
+    [138, 373, -9],
+    [222, 393, -13],
+  ]) {
+    const dx = tx - 181,
+      dy = ty - 413,
+      len = Math.hypot(dx, dy);
+    for (let j = 0; j < 95; j++) {
+      const u = j / 95,
+        f = 0.15 + 0.85 * u,
+        arc = sin(u * PI);
+      for (let k = -10; k <= 10; k++) {
+        const w = k / 10,
+          shift = arc * (w * 20 + dx * 0.13),
+          light =
+            (k === 0 ? 0.95 : 0.22 + 0.41 * (1 - abs(w)) + 0.13 * sin(w * 4)) *
+            (0.6 + 0.4 * u);
+        point(
+          181 + dx * f - (shift * dy) / len,
+          413 + dy * f + (shift * dx) / len,
+          z - 12 * abs(w) + arc * 16,
+          128 * light,
+          162 * light,
+          72 * light,
+          7,
+          1.4 + u * 2.4,
+        );
+      }
+    }
+  }
+  // Tiny ivory sprays open between the larger flowers.
+  for (const [cx, cy, z] of [
+    [64, 326, 27],
+    [210, 379, 25],
+    [119, 120, 12],
+    [260, 97, -15],
+    [279, 299, 52],
+    [50, 188, 24],
+    [346, 211, 18],
+  ]) {
+    for (let n = 0; n < 15; n++) {
+      const a = rand() * PI * 2,
+        d = rand() * 29,
+        x = cx + d * cos(a),
+        y = cy + d * sin(a),
+        start = 5.2 + rand() * 2.6;
+      for (let j = 0; j < 22; j++)
+        point(
+          cx + ((x - cx) * j) / 22,
+          cy + 23 + ((y - cy - 23) * j) / 22,
+          z - 6,
+          95,
+          94,
+          39,
+          13,
+          start - 0.6 + j * 0.024,
+        );
+      for (let k = 0; k < 10; k++) {
+        const f = k * 2.4,
+          q = 0.6 + 0.4 * cos(f);
+        point(
+          x + cos(f) * 1.7,
+          y + sin(f) * 1.9,
+          z + rand() * 2,
+          255 * q,
+          234 * q,
+          202 * q,
+          9,
+          start,
+        );
+      }
+    }
+  }
   // Curved internal stems connect the individual blossoms during growth.
   blooms.forEach(([cx, cy, r, start], id) => {
     for (let n = 0; n < 210; n++) {
@@ -218,6 +356,9 @@ export function prepare(art) {
   const points = new Float32Array(list.length * 9);
   list.forEach((pt, i) => points.set(pt, 9 * i));
   render = (c, t, yaw, pitch) => {
+    const sway = blooms.map(
+      (b, i) => 1.35 * sin(t * 0.92 + i * 1.71) * smooth((t - b[3]) / 1.6),
+    );
     const ca = cos(yaw),
       sa = sin(yaw),
       cb = cos(pitch),
@@ -230,11 +371,15 @@ export function prepare(art) {
         y = points[i + 1],
         z = points[i + 2];
       const id = points[i + 8];
+      if (id >= 0) {
+        x += sway[id];
+        y += sway[id] * 0.53;
+      }
       if (id >= 0 && age < 1.55) {
         const f = 1 - smooth(age / 1.55),
           flower = blooms[id];
-        x += (flower[0] - 200 - x) * f * 0.54;
-        y += (flower[1] - 300 - y) * f * 0.48 - 6 * f;
+        x += (flower[0] - 200 - x) * f * 0.74;
+        y += (flower[1] - 300 - y) * f * 0.68 - 6 * f;
         z += f * flower[2] * 0.4;
       }
       const side = ca * x + sa * z,
@@ -243,7 +388,7 @@ export function prepare(art) {
       const u = Math.round(W / 2 + side * factor),
         v = Math.round(H / 2 + (y * cb - front * sb) * factor);
       if (u < 6 || v < 7 || u >= W - 6 || v >= H - 7) continue;
-      const light = Math.min(1, 0.94 + front * 0.0011) * Math.min(1, age * 3.5);
+      const light = Math.min(1, 0.91 + front * 0.0019) * Math.min(1, age * 3.5);
       const rgb =
         0xff000000 |
         ((points[i + 5] * light) << 16) |
@@ -268,8 +413,8 @@ export function garden(c, t, yaw, pitch, tag) {
   if (t < 9.6) return;
   c.save();
   c.globalAlpha *= smooth((t - 9.6) / 0.95);
-  const a = 181 + 33 * sin(yaw),
-    b = 410 - 32 * sin(pitch);
+  const a = 200 - 19 * cos(yaw) + 34 * sin(yaw),
+    b = 410 - 34 * sin(pitch);
   c.translate(a, b);
   c.rotate(-0.68);
   c.font = "bold 14px Hand";

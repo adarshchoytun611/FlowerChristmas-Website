@@ -16,16 +16,39 @@ function move(el, frames, duration) {
   }).finished;
 }
 // Independent gain buses keep the score in front of quiet discovery sounds.
-let audio,
-  score,
-  fx,
-  beat = 0;
+let audio, fx;
 const music = $("#music"),
   effects = $("#effects"),
   on = (b) => b.getAttribute("aria-pressed") === "true";
+const player = new Audio("assets/just-the-two-of-us.mp3");
+player.preload = "metadata";
+player.loop = true;
+player.volume = 0.44;
+const filePicker = $("#localSong");
+music.title = "Just the Two of Us · Double-click to try a local track";
+music.ondblclick = () => filePicker.click();
+filePicker.onchange = () => {
+  const f = filePicker.files[0];
+  if (!f) return;
+  if (player.src.startsWith("blob:")) URL.revokeObjectURL(player.src);
+  player.src = URL.createObjectURL(f);
+  music.setAttribute("aria-pressed", "true");
+  startAudio();
+  mix();
+};
+player.onplaying = () => {
+  music.title =
+    "Music · " + (filePicker.files[0]?.name || "Just the Two of Us");
+};
+player.onerror = () => {
+  music.title = "Cannot play this recording. Double-click to choose another.";
+};
 function mix() {
+  if (player.src && (audio || !window.AudioContext)) {
+    if (on(music) && !document.hidden) player.play().catch(() => {});
+    else player.pause();
+  }
   if (!audio) return;
-  score.gain.setTargetAtTime(on(music) ? 0.17 : 0, audio.currentTime, 0.08);
   fx.gain.setTargetAtTime(
     on(effects) ? (on(music) ? 0.16 : 0.48) : 0,
     audio.currentTime,
@@ -49,40 +72,21 @@ export function tone(hz, d = 0) {
   bell(hz, d, fx, 0.28, 0.75);
 }
 export function startAudio() {
-  if (!window.AudioContext) return;
+  if (!window.AudioContext) {
+    mix();
+    return;
+  }
   if (audio) {
+    mix();
     audio.resume().catch(() => {});
     return;
   }
   audio = new AudioContext();
-  score = audio.createGain();
+
   fx = audio.createGain();
-  score.connect(audio.destination);
+
   fx.connect(audio.destination);
   mix();
-  // Original music-box waltz.
-  const bars = [
-    [48, 55, 64, 67, 76, 74],
-    [47, 55, 62, 67, 71, 74],
-    [45, 52, 60, 64, 72, 76],
-    [43, 50, 59, 62, 71, 0],
-    [41, 48, 57, 60, 69, 72],
-    [40, 48, 55, 60, 67, 64],
-    [38, 45, 53, 57, 65, 69],
-    [43, 50, 59, 62, 67, 0],
-  ];
-  function play() {
-    const n = bars[Math.floor(beat / 6) % 8][beat % 6];
-    if (n && on(music) && !document.hidden) {
-      const h = 440 * 2 ** ((n - 69) / 12);
-      bell(h, 0, score, 0.3, 2.5);
-      bell(h * 2.001, 0, score, 0.065, 1.2);
-      bell(h * 3, 0, score, 0.018, 0.68);
-    }
-    beat++;
-  }
-  play();
-  setInterval(play, 425);
 }
 for (const b of [music, effects])
   b.onclick = () => {
@@ -92,6 +96,7 @@ for (const b of [music, effects])
     if (b === effects) tone(783);
   };
 document.addEventListener("visibilitychange", () => {
+  mix();
   if (audio)
     (document.hidden ? audio.suspend() : audio.resume()).catch(() => {});
 });
@@ -127,7 +132,7 @@ function react() {
 lock.onpointerenter = react;
 lock.onclick = () => {
   react();
-  $("input").focus();
+  $("[name=username]").focus();
 };
 lock.onkeydown = (e) => {
   if (["Enter", " "].includes(e.key)) {
@@ -327,11 +332,13 @@ for (const [x, y] of [
 export function enter() {
   document.body.dataset.stage = "room";
   room.hidden = false;
+  $("#logout").hidden = false;
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2;
   hint();
   if (lit) return;
   elapsed = setInterval(() => {
-    if (letter.open || document.hidden || busy) return;
+    if (letter.open || $("#confirmLogout").open || document.hidden || busy)
+      return;
     seconds++;
     if (seconds === 30 || seconds === 45) {
       const target = bands.find((b) => !b.disabled);
@@ -359,7 +366,9 @@ home.onclick = () => {
   pauseGarden(true);
   garden.hidden = true;
   enter();
-  say("Back to the flowers ♡");
+  clue.hidden = true;
+  $("#returnFlowers").hidden = false;
+  $("#returnFlowers").focus({ preventScroll: true });
   home.classList.add("return");
   room.append(home);
   home.setAttribute("aria-label", "Back to the flowers");
@@ -369,16 +378,20 @@ home.onclick = () => {
 const visit = home.onclick;
 function returnToGarden() {
   visiting = false;
+  $("#returnFlowers").hidden = true;
+  clue.hidden = false;
   room.hidden = true;
   garden.hidden = false;
   document.body.dataset.stage = "done";
-  $(".controls").append(home);
+  $(".controls").insertBefore(home, $("#type"));
   home.classList.remove("return");
   home.setAttribute("aria-label", "Back to the chalet");
   home.title = "Back to the chalet";
   home.onclick = visit;
   pauseGarden(false);
+  home.focus({ preventScroll: true });
 }
+$("#returnFlowers").onclick = returnToGarden;
 under.onclick = async () => {
   if (visiting) {
     returnToGarden();
@@ -387,41 +400,55 @@ under.onclick = async () => {
   if (busy || !lit) return;
   busy = true;
   const a = under.getBoundingClientRect(),
-    x = a.x + a.width / 2,
-    y = a.y + a.height / 2,
-    present = $("#present");
+    present = $("#present"),
+    box = $("#box");
   present.hidden = false;
-  present.style.opacity = "0";
-  const dest = $("#box").getBoundingClientRect();
-  const scale = dest.width / a.width;
-  const transform =
-    "translate(" +
-    (innerWidth / 2 - x) +
-    "px," +
-    (dest.y + dest.height / 2 - y) +
-    "px) scale(" +
-    scale +
-    ")";
-  room.style.transformOrigin = x + "px " + y + "px";
   room.classList.add("zoom");
+  document.body.dataset.stage = "approach";
+  const dest = box.getBoundingClientRect();
+  const dx = a.left + a.width / 2 - dest.left - dest.width / 2,
+    dy = a.top + a.height / 2 - dest.top - dest.height / 2;
   tone(440);
-  const dur = reduced ? 1 : 2150;
-  const zoom = room.animate([{ transform: "none" }, { transform }], {
-    duration: dur,
-    easing: "cubic-bezier(.55,.01,.16,1)",
-    fill: "forwards",
-  });
-  await wait(1440);
-  await Promise.all([
-    zoom.finished,
-    move(present, [{ opacity: 0 }, { opacity: 1 }], 840),
-  ]);
-  present.style.opacity = "1";
+  const opts = {
+    duration: reduced ? 1 : 2150,
+    easing: "cubic-bezier(.48,.04,.16,1)",
+    fill: "both",
+  };
+  // Keep a full-viewport plate stationary behind the close-up. The gift
+  // travels from its actual position, including any horizontal touch pan.
+  const flight = box.animate(
+    [
+      {
+        translate: dx + "px " + dy + "px",
+        scale: String(a.width / dest.width),
+      },
+      { translate: "0px 0px", scale: "1" },
+    ],
+    opts,
+  );
+  const dolly = pan.animate(
+    [{ transform: "scale(1)" }, { transform: "scale(1.48)" }],
+    opts,
+  );
+  pan.style.transformOrigin =
+    a.x + a.width / 2 + "px " + (a.y + a.height / 2) + "px";
+  const layer = $("#afterglow");
+  const focus = layer.animate(
+    [
+      { opacity: 0, transform: "scale(1)" },
+      { opacity: 1, offset: 0.8, transform: "scale(1.06)" },
+      { opacity: 1, transform: "scale(1.08)" },
+    ],
+    opts,
+  );
+  await flight.finished;
   room.hidden = true;
-  zoom.cancel();
+  document.body.dataset.stage = "gift";
+  flight.cancel();
+  focus.cancel();
+  dolly.cancel();
   room.classList.remove("zoom");
   busy = false;
-  document.body.dataset.stage = "gift";
   $("#box").focus({ preventScroll: true });
 };
 const cat = new Image();
@@ -453,27 +480,58 @@ $("#surprise").onclick = async (e) => {
     kitten.width = kitten.height = 546;
     const ctx = kitten.getContext("2d");
     const start = performance.now();
+    const petal = $("#petal");
+    petal.hidden = reduced;
     let spoke = false;
     await new Promise((resolve) => {
       function walk(now) {
         let t = Math.max(0, now - start) / 1000 + (reduced ? 3 : 0);
         if (
           document.body.dataset.stage !== "done" ||
-          $("#polaroid").open ||
+          document.querySelector("dialog[open]") ||
           t > 8
         ) {
           resolve();
           return;
         }
-        const p = Math.min(1, t / 3),
-          size = kitten.offsetWidth,
+        const size = kitten.offsetWidth,
           end = innerWidth * 0.72 - size * 0.45;
-        kitten.style.transform =
-          "translate(" +
-          (-size + (end + size) * p) +
-          "px," +
-          (p < 1 ? -Math.abs(Math.sin(t * 12)) * 6 : 0) +
-          "px)";
+        const smooth = (x) => {
+          x = Math.max(0, Math.min(1, x));
+          return x * x * (3 - 2 * x);
+        };
+        const p = reduced ? 1 : smooth((t - 0.18) / 3.05);
+        const jump = reduced
+          ? 0
+          : Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 2.42) / 0.85)));
+        const x = -size + (end + size) * p;
+        const bounce = p < 1 ? -Math.abs(Math.sin(t * 13)) * size * 0.032 : 0;
+        const offset = bounce - jump * size * 0.25;
+        kitten.style.transform = "translate(" + x + "px," + offset + "px)";
+        if (!reduced) {
+          const fall = Math.min(1, t / 2.86),
+            catching = smooth((t - 2.24) / 0.62);
+          const flutter =
+            Math.sin(t * 3.8) * Math.min(innerWidth * 0.12, 120) * (1 - fall);
+          const px =
+            (innerWidth * (0.49 + 0.28 * fall) + flutter) * (1 - catching) +
+            (x + size * 0.8) * catching;
+          const py =
+            (innerHeight * (0.33 + 0.33 * fall) + 18 * Math.sin(t * 4)) *
+              (1 - catching) +
+            (innerHeight * 0.83 - size * 0.44 + offset) * catching;
+          petal.style.transform =
+            "translate(" +
+            px +
+            "px," +
+            py +
+            "px) rotate(" +
+            t * 157 +
+            "deg) scale(" +
+            (1 - smooth((t - 2.87) / 0.38)) +
+            ")";
+          petal.style.opacity = Math.min(1, t * 4);
+        }
         kitten.style.opacity = Math.min(1, t * 2, 8 - t);
         ctx.drawImage(
           frames[
@@ -486,7 +544,17 @@ $("#surprise").onclick = async (e) => {
           0,
           0,
         );
-        if (t > 3.2 && !spoke) {
+        if (t > 3.48 && !spoke) {
+          const speech = $("#greeting");
+          speech.hidden = false;
+          speech.style.left =
+            Math.min(
+              innerWidth - speech.offsetWidth / 2 - 12,
+              end + size * 0.55,
+            ) + "px";
+          speech.style.bottom =
+            Math.min(innerHeight * 0.8, innerHeight * 0.17 + size * 0.97) +
+            "px";
           miaw(0, 720);
           miaw(0.72, 610);
           spoke = true;
@@ -501,6 +569,8 @@ $("#surprise").onclick = async (e) => {
       requestAnimationFrame(walk);
     });
   } finally {
+    $("#petal").hidden = true;
+    $("#greeting").hidden = true;
     kitten.hidden = true;
     button.disabled = false;
   }
@@ -508,7 +578,7 @@ $("#surprise").onclick = async (e) => {
 
 // Track the reflection independently on each curved surface.
 for (const el of document.querySelectorAll(
-  "form,label,.primary,.padlock,.mini,.controls button,.pill,#sound button,#eye,#lodge button",
+  "form,label,.primary,.padlock,.mini,.controls button,.pill,#sound button,#eye,#lodge button,#returnFlowers",
 )) {
   el.addEventListener("pointermove", (e) => {
     if (reduced || el.closest("form")?.inert) return;
@@ -587,3 +657,77 @@ async function hearth() {
   watch();
 }
 if (!reduced) hearth().catch(() => ($("#fire").hidden = true));
+
+const logout = $("#confirmLogout");
+$("#logout").onclick = () => {
+  logout.querySelector("small").textContent = "";
+  logout.showModal();
+};
+$("#stay").onclick = () => logout.close();
+logout.onclick = (e) => {
+  if (e.target === logout && !$("#leave").disabled) logout.close();
+};
+logout.oncancel = (e) => {
+  if ($("#leave").disabled) e.preventDefault();
+};
+$("#leave").onclick = async () => {
+  const leave = $("#leave"),
+    stay = $("#stay");
+  leave.disabled = stay.disabled = true;
+  try {
+    const res = await fetch("/api/gift", {
+      method: "DELETE",
+      cache: "no-store",
+    });
+    if (res.status !== 204) throw Error();
+    player.pause();
+    $("#photo").removeAttribute("src");
+    $("#credentials").reset();
+    location.replace(location.pathname);
+  } catch {
+    leave.disabled = stay.disabled = false;
+    logout.querySelector("small").textContent =
+      "Couldn’t log out. Please try again.";
+  }
+};
+
+// A fresh idle interval starts after each scene change, dialog or kitten visit.
+let idleTimer;
+function wake() {
+  clearTimeout(idleTimer);
+  document.body.classList.remove("cinema");
+  if (
+    document.body.dataset.stage !== "done" ||
+    !kitten.hidden ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  idleTimer = setTimeout(() => {
+    if (
+      !document.hidden &&
+      !document.querySelector(":active:is(button,canvas)")
+    )
+      document.body.classList.add("cinema");
+  }, 4500);
+}
+for (const event of [
+  "pointermove",
+  "pointerdown",
+  "pointerup",
+  "keydown",
+  "focusin",
+  "wheel",
+  "visibilitychange",
+])
+  document.addEventListener(event, wake, { passive: true, capture: true });
+const stateWatcher = new MutationObserver(wake);
+stateWatcher.observe(document.body, {
+  attributes: true,
+  attributeFilter: ["data-stage"],
+});
+stateWatcher.observe(kitten, { attributes: true, attributeFilter: ["hidden"] });
+document
+  .querySelectorAll("dialog")
+  .forEach((d) =>
+    stateWatcher.observe(d, { attributes: true, attributeFilter: ["open"] }),
+  );

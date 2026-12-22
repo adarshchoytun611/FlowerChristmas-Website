@@ -19,10 +19,12 @@
     />
     <script type="module" src="app.js"></script>
     <link rel="stylesheet" href="winter.css" />
+    <link rel="preload" href="assets/under-tree.webp" as="image" />
   </head>
   <body data-stage="login">
     <div id="aurora"></div>
     <canvas id="dust" aria-hidden="true"></canvas>
+    <input id="localSong" type="file" hidden accept="audio/*" />
     <nav id="sound">
       <button aria-label="Music" title="Music" id="music" aria-pressed="true">
         <svg aria-hidden="true">
@@ -36,7 +38,26 @@
       >
         <svg aria-hidden="true"><use href="assets/winter.svg#Volume2" /></svg>
       </button>
+      <button id="logout" hidden title="Log out" aria-label="Log out">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M10 17l5-5-5-5m5 5H2m12-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
     </nav>
+    <dialog id="confirmLogout" class="glass" aria-labelledby="question">
+      <div class="dedication">A ♡ R</div>
+      <h2 id="question">Log out, chérie?</h2>
+      <p>Are you sure you want to go back to the lock screen?</p>
+      <div>
+        <button id="stay" class="glass pill" autofocus>Stay here</button
+        ><button id="leave" class="primary">Log out</button>
+      </div>
+      <small role="alert"></small>
+    </dialog>
     <main>
       <section id="room" hidden>
         <div id="pan">
@@ -67,8 +88,17 @@
           </svg>
         </button>
         <div id="clue" role="status"></div>
+        <button class="glass" id="returnFlowers" hidden>
+          Back to the flowers ♡
+        </button>
       </section>
       <section id="login" class="screen">
+        <div id="baubles">
+          <button aria-label="Ring the little pink ornament"></button
+          ><button aria-label="Ring the left ruby ornament"></button
+          ><button aria-label="Ring the right ruby ornament"></button
+          ><button aria-label="Ring the little rose ornament"></button>
+        </div>
         <button
           type="button"
           class="mini left"
@@ -95,6 +125,10 @@
             <div class="case"><i class="pixel"></i></div>
           </div>
           <form id="credentials" novalidate class="glass">
+            <div class="dedication">
+              <span>A</span><svg><use href="assets/winter.svg#Heart" /></svg
+              ><span>R</span>
+            </div>
             <h1>Just for you</h1>
             <label
               ><svg><use href="assets/icons.svg#UserRound" /></svg
@@ -207,6 +241,10 @@
           flowers
         </button>
       </dialog>
+      <div id="greeting" role="status" hidden>Merry Christmas babyyy ♡</div>
+      <span id="petal" aria-hidden="true" hidden>
+        .:+:. :%@@%: .+@@%+. :%#: +.</span
+      >
       <canvas id="kitten" hidden aria-label="Christmas kitten"></canvas>
       <dialog id="letter">
         <button aria-label="Close note">
